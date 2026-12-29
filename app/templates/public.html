@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Статус компьютеров — Компьютерный клуб{% endblock %}
+{% block content %}
+<div class="stats">
+  <div class="card stat stat-free">
+    <div class="stat-label">Свободно ПК</div>
+    <div class="stat-num">{{ free_pcs }}</div>
+    <div class="stat-sub">из {{ total_pcs }} активных</div>
+  </div>
+  <div class="card stat stat-busy">
+    <div class="stat-label">Занято ПК</div>
+    <div class="stat-num">{{ busy_pcs }}</div>
+    <div class="stat-sub">из {{ total_pcs }} активных</div>
+  </div>
+  <div class="card stat stat-total">
+    <div class="stat-label">Активные ПК</div>
+    <div class="stat-num">{{ total_pcs }}</div>
+    <div class="stat-sub">доступно для игры сейчас</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h2>Компьютеры</h2>
+    {% if busy_pcs %}
+    <span class="pill">{{ busy_pcs }} занято</span>
+    {% endif %}
+  </div>
+  {% if not public_pcs %}
+  <div class="empty-state">Сейчас нет активных компьютеров.</div>
+  {% else %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Компьютер</th>
+          <th>Статус</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in public_pcs %}
+        <tr>
+          <td class="strong nowrap">ПК-{{ p.number }}</td>
+          <td class="nowrap"><span class="badge {{ 'busy' if p.is_busy else 'free' }}">{{ 'занят' if p.is_busy else 'свободен' }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+  <p class="hint">Показаны только активные компьютеры · Обновлено: {{ now.strftime("%H:%M:%S") }} · <a href="/">Обновить</a></p>
+</div>
+{% endblock %}

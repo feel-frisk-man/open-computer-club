@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}Дашборд — Компьютерный клуб{% endblock %}
+{% block content %}
+{% set busy_ids = busy_pc_ids|default([]) %}
+{% set active_pcs = pcs|selectattr('is_active')|list %}
+{% set free_active = active_pcs|rejectattr('id', 'in', busy_ids)|list %}
+{% set total_active = total_pcs|default(active_pcs|length) %}
+
+<div class="stats">
+  <div class="card stat stat-revenue">
+    <div class="stat-label">Выручка сегодня</div>
+    <div class="stat-num">₽{{ "%.2f"|format(today_total) }}</div>
+    <div class="stat-sub">Завершено сессий: {{ today_sessions }}</div>
+  </div>
+  <div class="card stat stat-free">
+    <div class="stat-label">Свободно ПК</div>
+    <div class="stat-num">{{ free_pcs }}</div>
+    <div class="stat-sub">из {{ total_active }} активных</div>
+  </div>
+  <div class="card stat stat-busy">
+    <div class="stat-label">Занято ПК</div>
+    <div class="stat-num">{{ busy_pcs|default(0) }}</div>
+    <div class="stat-sub">из {{ total_active }} активных</div>
+  </div>
+  <div class="card stat stat-total">
+    <div class="stat-label">Активные ПК</div>
+    <div class="stat-num">{{ total_active }}</div>
+    <div class="stat-sub">в системе всего: {{ pcs|length }}</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h2>Новая сессия</h2>
+    {% if clients and active_pcs %}
+    <span class="pill">Свободно сейчас: {{ free_active|length }}</span>
+    {% endif %}
+  </div>
+  {% if not clients and not active_pcs %}
+  <div class="empty-state">Сначала добавьте <a href="/clients">клиентов</a> и <a href="/pcs">компьютеры</a>, чтобы начать сессию.</div>
+  {% elif not clients %}
+  <div class="empty-state">Нет клиентов. <a href="/clients">Добавьте первого клиента</a>, чтобы начать сессию.</div>
+  {% elif not active_pcs %}
+  <div class="empty-state">Нет активных компьютеров. <a href="/pcs">Включите или добавьте ПК</a>, чтобы начать сессию.</div>
+  {% else %}
+    {% if not free_active %}
+    <div class="notice warn">Все активные ПК заняты. Завершите одну из сессий ниже, чтобы начать новую.</div>
+    {% endif %}
+    <form method="post" action="/start" class="inline-form">
+      <select name="client_id" aria-label="Клиент" required>
+        {% for c in clients %}<option value="{{ c.id }}">{{ c.name }}{% if c.phone %} — {{ c.phone }}{% endif %}</option>{% endfor %}
+      </select>
+      <select name="pc_id" aria-label="Компьютер" required>
+        {% for p in active_pcs %}
+        <option value="{{ p.id }}"{{ ' disabled' if p.id in busy_ids }}>ПК-{{ p.number }} — ₽{{ "%.2f"|format(p.price_per_hour) }}/ч{{ ' (занят)' if p.id in busy_ids }}</option>
+        {% endfor %}
+      </select>
+      <input type="text" name="note" placeholder="Комментарий (необязательно)" aria-label="Комментарий" maxlength="200" autocomplete="off">
+      <input type="number" name="prepaid_minutes" class="prepaid-input" placeholder="Оплачено, мин" aria-label="Оплачено времени, минут (необязательно)" min="1" max="10080" step="1">
+      <button type="submit" class="btn primary"{{ ' disabled' if not free_active }}>Начать</button>
+    </form>
+    <p class="hint">«Оплачено, мин» — необязательно: при предоплате стоимость фиксируется сразу, а сессия завершится автоматически в оплаченное время (ПК снова станет свободным).</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h2>Активные сессии</h2>
+    {% if active %}
+    <span class="pill">{{ active|length }} в работе</span>
+    {% endif %}
+  </div>
+  {% if not active %}
+  <div class="empty-state">Нет активных сессий. Выберите клиента и компьютер выше, чтобы начать.</div>
+  {% else %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Клиент</th>
+          <th>ПК</th>
+          <th>Начало</th>
+          <th>Длительность</th>
+          <th>Текущая стоимость</th>
+          <th>Комментарий</th>
+          <th class="actions-head"><span class="sr-only">Действия</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in active %}
+        {% set rate = s.hourly_rate if (s.hourly_rate is defined and s.hourly_rate is not none) else s.pc.price_per_hour %}
+        {% set mins = [(((now - s.started_at).total_seconds() // 60)|int), 1]|max %}
+        <tr>
+          <td class="strong">{{ s.client.name }}</td>
+          <td class="nowrap">ПК-{{ s.pc.number }}</td>
+          <td class="nowrap">{{ s.started_at.strftime("%d.%m %H:%M") }}</td>
+          <td class="nowrap">
+            {{ (now - s.started_at) | duration }}
+            {% if s.planned_end_at %}
+            <div class="hint">до {{ s.planned_end_at.strftime("%H:%M") }} · осталось {{ (s.planned_end_at - now) | duration }}</div>
+            {% endif %}
+          </td>
+          <td class="nowrap">
+            {% if s.prepaid_minutes %}
+            {% set paid_cost = s.prepaid_cost if s.prepaid_cost is not none else (s.prepaid_minutes / 60 * rate) %}
+            <span class="money" title="Оплачено заранее, не пересчитывается">₽{{ "%.2f"|format(paid_cost) }}</span>
+            <div class="hint">предоплата {{ s.prepaid_minutes }} мин</div>
+            {% else %}
+            <span class="money" title="Ориентировочная стоимость на текущий момент">≈ ₽{{ "%.2f"|format(mins / 60 * rate) }}</span>
+            <div class="hint">₽{{ "%.2f"|format(rate) }}/ч</div>
+            {% endif %}
+          </td>
+          <td>{{ s.note or "—" }}</td>
+          <td class="actions-cell">
+            <form method="post" action="/sessions/{{ s.id }}/end" class="inline">
+              <button type="submit" class="btn danger sm">Завершить</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

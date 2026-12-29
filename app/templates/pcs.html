@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Компьютеры — Компьютерный клуб{% endblock %}
+{% block content %}
+{% set busy_ids = busy_pc_ids|default([]) %}
+{% set online_ids = agent_online_ids|default([]) %}
+<div class="card">
+  <div class="card-head">
+    <h2>Добавить ПК</h2>
+    <span class="hint">Номер должен быть уникальным, цена — от 0 ₽/час</span>
+  </div>
+  <form method="post" action="/pcs" class="inline-form">
+    <input type="number" name="number" placeholder="№ ПК" aria-label="Номер ПК" min="1" step="1" required>
+    <input type="number" name="price_per_hour" placeholder="Цена, ₽/час" aria-label="Цена за час, рублей" min="0" step="0.01" required>
+    <input type="text" name="note" placeholder="Примечание" aria-label="Примечание" maxlength="200" autocomplete="off">
+    <button type="submit" class="btn primary">Добавить</button>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h2>Компьютеры ({{ pcs|length }})</h2>
+    {% if busy_ids %}
+    <span class="pill">{{ busy_ids|length }} занято</span>
+    {% endif %}
+  </div>
+  {% if not pcs %}
+  <div class="empty-state">Пока нет компьютеров. Добавьте первый ПК в форме выше.</div>
+  {% else %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>№</th>
+          <th>Цена, ₽/час</th>
+          <th>Статус</th>
+          <th>Примечание</th>
+          <th>Агент</th>
+          <th class="actions-head"><span class="sr-only">Действия</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in pcs %}
+        {% set is_busy = p.id in busy_ids %}
+        {% set status_class = 'busy' if is_busy else ('free' if p.is_active else 'off') %}
+        {% set status_text = 'занят' if is_busy else ('свободен' if p.is_active else 'выключен') %}
+        <tr class="{{ 'muted' if not p.is_active else '' }}">
+          <td class="strong nowrap">ПК-{{ p.number }}</td>
+          <td class="nowrap">₽{{ "%.2f"|format(p.price_per_hour) }}/ч</td>
+          <td class="nowrap"><span class="badge {{ status_class }}">{{ status_text }}</span></td>
+          <td>{{ p.note or "—" }}</td>
+          <td class="agent-cell">
+            {% if p.agent_token %}
+            <code class="agent-token" title="Токен для настройки агента">{{ p.agent_token }}</code>
+            <div class="agent-status">
+              {% if p.id in online_ids %}
+              <span class="badge free">онлайн</span>
+              {% if p.agent_locked is none %}
+              <span class="agent-state">состояние неизвестно</span>
+              {% elif p.agent_locked %}
+              <span class="agent-state">экран заблокирован</span>
+              {% else %}
+              <span class="agent-state">разблокирован</span>
+              {% endif %}
+              {% elif p.last_seen_at %}
+              <span class="badge off">офлайн</span>
+              {% else %}
+              <span class="badge off">не подключён</span>
+              {% endif %}
+            </div>
+            {% if p.last_seen_at %}
+            <div class="agent-seen hint">Последняя связь: {{ p.last_seen_at.strftime("%d.%m %H:%M:%S") }}</div>
+            {% endif %}
+            {% else %}
+            <span class="muted">токен не назначен</span>
+            {% endif %}
+          </td>
+          <td class="actions-cell">
+            <form method="post" action="/pcs/{{ p.id }}/toggle" class="inline">
+              <button type="submit" class="btn {{ 'danger' if p.is_active else 'primary' }} sm"
+                      {% if is_busy %}disabled title="ПК занят: сначала завершите активную сессию"{% endif %}>
+                {{ "Выключить" if p.is_active else "Включить" }}
+              </button>
+            </form>
+            <form method="post" action="/pcs/{{ p.id }}/delete" class="inline"
+                  onsubmit="return confirm('Удалить ПК-{{ p.number }} и все его сессии?');">
+              <button type="submit" class="btn danger sm"
+                      {% if is_busy %}disabled title="ПК занят: сначала завершите активную сессию"{% endif %}>
+                Удалить
+              </button>
+            </form>
+            {% if is_busy %}<div class="hint">идёт сессия</div>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="hint">ПК с активной сессией нельзя выключить или удалить — сначала завершите сессию на <a href="/">дашборде</a>. При удалении ПК его завершённые сессии также удаляются.</p>
+  <p class="hint agent-setup-hint">
+    Агент на клиентском ПК настраивается токеном этого ПК:
+    <code class="agent-cmd">agent/install_agent.ps1 -ServerUrl &lt;адрес сервера&gt; -PcNumber &lt;номер ПК&gt; -AgentToken &lt;токен&gt;</code>.
+    Пока сессия не начата, агент держит экран заблокированным; старт сессии разблокирует ПК, завершение — блокирует.
+  </p>
+  {% endif %}
+</div>
+{% endblock %}

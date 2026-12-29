@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}Отчёт — Компьютерный клуб{% endblock %}
+{% block content %}
+{% set period_options = [1, 3, 7, 14, 30, 60, 90] %}
+{% set day_word = 'день' if days % 10 == 1 and days % 100 != 11 else ('дня' if days % 10 in [2, 3, 4] and days % 100 not in [12, 13, 14] else 'дней') %}
+{% set ns = namespace(sessions=0, active_days=0) %}
+{% for d, sessions, total in calendar %}
+  {% set ns.sessions = ns.sessions + sessions %}
+  {% if sessions %}{% set ns.active_days = ns.active_days + 1 %}{% endif %}
+{% endfor %}
+{% set period_count = period_sessions if (period_sessions is defined and period_sessions is not none) else ns.sessions %}
+
+<div class="card">
+  <div class="report-head">
+    <div>
+      <h2>Отчёт за {{ days }} {{ day_word }}</h2>
+      <p class="muted">Выручка и статистика по завершённым сессиям.</p>
+    </div>
+    <form method="get" action="/report" class="inline-form report-filter">
+      <label class="sr-only" for="report-days">Период отчёта</label>
+      <select id="report-days" name="days">
+        {% for d in period_options %}
+        {% set w = 'день' if d % 10 == 1 and d % 100 != 11 else ('дня' if d % 10 in [2, 3, 4] and d % 100 not in [12, 13, 14] else 'дней') %}
+        <option value="{{ d }}"{{ ' selected' if d == days }}>{{ d }} {{ w }}</option>
+        {% endfor %}
+        {% if days not in period_options %}
+        <option value="{{ days }}" selected>{{ days }} {{ day_word }}</option>
+        {% endif %}
+      </select>
+      <button type="submit" class="btn primary">Показать</button>
+    </form>
+  </div>
+</div>
+
+<div class="stats">
+  <div class="card stat stat-revenue">
+    <div class="stat-label">Итого за период</div>
+    <div class="stat-num">₽{{ "%.2f"|format(period_total) }}</div>
+    <div class="stat-sub">Завершённых сессий: {{ period_count }}</div>
+  </div>
+  <div class="card stat stat-busy">
+    <div class="stat-label">Завершено сессий</div>
+    <div class="stat-num">{{ period_count }}</div>
+    <div class="stat-sub">за {{ days }} {{ day_word }}</div>
+  </div>
+  <div class="card stat stat-free">
+    <div class="stat-label">Дней с выручкой</div>
+    <div class="stat-num">{{ ns.active_days }}</div>
+    <div class="stat-sub">дней в отчёте: {{ calendar|length }}</div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Топ-5 клиентов по расходам</h2>
+  {% if not top %}
+  <div class="empty-state">Нет данных за период.</div>
+  {% else %}
+  <div class="table-wrap">
+    <table class="top-table">
+      <thead>
+        <tr><th>#</th><th>Клиент</th><th>Сумма</th></tr>
+      </thead>
+      <tbody>
+        {% for c, spent in top %}
+        <tr>
+          <td><span class="rank rank-{{ loop.index }}">{{ loop.index }}</span></td>
+          <td class="strong">{{ c.name }}</td>
+          <td class="nowrap">₽{{ "%.2f"|format(spent) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h2>По дням</h2>
+    {% if ns.active_days %}
+    <span class="pill">{{ ns.active_days }} {{ 'день' if ns.active_days % 10 == 1 and ns.active_days % 100 != 11 else ('дня' if ns.active_days % 10 in [2, 3, 4] and ns.active_days % 100 not in [12, 13, 14] else 'дней') }} с выручкой</span>
+    {% endif %}
+  </div>
+  {% if not calendar %}
+  <div class="empty-state">Нет данных за период.</div>
+  {% else %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Дата</th><th>Сессий</th><th>Выручка</th></tr>
+      </thead>
+      <tbody>
+        {% for d, sessions, total in calendar %}
+        <tr class="{{ '' if sessions else 'muted' }}">
+          <td class="nowrap">{{ d.strftime("%d.%m.%Y") }}</td>
+          <td>{{ sessions }}</td>
+          <td class="nowrap">₽{{ "%.2f"|format(total) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td>Итого</td>
+          <td>{{ period_count }}</td>
+          <td class="nowrap">₽{{ "%.2f"|format(period_total) }}</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h2>Последние сессии (до 50)</h2>
+    {% if recent %}
+    <span class="pill">{{ recent|length }} показано</span>
+    {% endif %}
+  </div>
+  {% if not recent %}
+  <div class="empty-state">Нет завершённых сессий за период.</div>
+  {% else %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Дата/время</th>
+          <th>Клиент</th>
+          <th>ПК</th>
+          <th>Длительность, мин</th>
+          <th>Стоимость</th>
+          <th>Комментарий</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in recent %}
+        {% set mins = [(((s.ended_at - s.started_at).total_seconds() // 60)|int), 1]|max %}
+        <tr>
+          <td class="nowrap">{{ s.ended_at.strftime("%d.%m %H:%M") }}</td>
+          <td class="strong">{{ s.client.name }}</td>
+          <td class="nowrap">ПК-{{ s.pc.number }}</td>
+          <td>{{ mins }}</td>
+          <td class="nowrap">
+            ₽{{ "%.2f"|format(s.cost or 0) }}
+            {% if s.prepaid_minutes %}<div class="hint">предоплата {{ s.prepaid_minutes }} мин</div>{% endif %}
+          </td>
+          <td>{{ s.note or "—" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="hint">Минимальная тарификация — 1 минута; длительность округляется вниз до полных минут.</p>
+  {% endif %}
+</div>
+{% endblock %}

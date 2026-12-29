@@ -1,0 +1,45 @@
+# Виртуальное окружение Python
+.venv/
+venv/
+
+# Python: байт-код и кэш
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Локальная конфигурация и секреты (в репозиторий попадает только .env.example)
+.env
+
+# Локальные базы данных SQLite и дампы
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+*.sql
+
+# Кэш и отчёты тестов
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# Среда разработки и ОС
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Логи и временные файлы
+*.log
+*.tmp
+
+# Временные каталоги pip (могут остаться при прерванной установке)
+pip-*/
+.tmp-pip/
+
+# Локальная конфигурация и логи клиентского агента (в репозиторий — только config.example.json)
+agent/config.json
+agent/*.log

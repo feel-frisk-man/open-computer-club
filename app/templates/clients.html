@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Клиенты — Компьютерный клуб{% endblock %}
+{% block content %}
+{% set active_ids = active_client_ids|default([]) %}
+<div class="card">
+  <div class="card-head">
+    <h2>Добавить клиента</h2>
+    <span class="hint">Имя обязательно, телефон — по желанию</span>
+  </div>
+  <form method="post" action="/clients" class="inline-form">
+    <input type="text" name="name" placeholder="Имя" aria-label="Имя клиента" required maxlength="120" autocomplete="off">
+    <input type="text" name="phone" placeholder="Телефон" aria-label="Телефон" maxlength="40" autocomplete="off" inputmode="tel">
+    <button type="submit" class="btn primary">Добавить</button>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h2>Клиенты ({{ clients|length }})</h2>
+    {% if active_ids %}
+    <span class="pill">{{ active_ids|length }} с активной сессией</span>
+    {% endif %}
+  </div>
+  {% if not clients %}
+  <div class="empty-state">Пока нет клиентов. Добавьте первого клиента в форме выше.</div>
+  {% else %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Имя</th>
+          <th>Телефон</th>
+          <th>Сессий всего</th>
+          <th>Суммарно потрачено</th>
+          <th class="actions-head"><span class="sr-only">Действия</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in clients %}
+        {% set is_active = c.id in active_ids %}
+        <tr>
+          <td class="strong">{{ c.name }}{% if is_active %} <span class="badge busy">активная сессия</span>{% endif %}</td>
+          <td class="nowrap">{{ c.phone or "—" }}</td>
+          <td>{{ c.sessions|length }}</td>
+          <td class="nowrap">₽{{ "%.2f"|format(c.sessions | map(attribute="cost") | select() | sum) }}</td>
+          <td class="actions-cell">
+            <form method="post" action="/clients/{{ c.id }}/delete" class="inline"
+                  onsubmit="return confirm('Удалить клиента и все его сессии?');">
+              <button type="submit" class="btn danger sm"{% if is_active %} disabled title="Сначала завершите активную сессию клиента"{% endif %}>Удалить</button>
+            </form>
+            {% if is_active %}<div class="hint">есть активная сессия</div>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="hint">Клиента с активной сессией удалить нельзя — сначала завершите сессию на <a href="/">дашборде</a>.</p>
+  {% endif %}
+</div>
+{% endblock %}

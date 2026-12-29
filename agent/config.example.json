@@ -1,0 +1,9 @@
+{
+  "server_url": "http://127.0.0.1:8000",
+  "pc_number": 1,
+  "agent_token": "PASTE_AGENT_TOKEN_FROM_PCS_PAGE",
+  "admin_pin_sha256": "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4",
+  "poll_interval": 2.0,
+  "request_timeout": 5.0,
+  "log_file": "%LOCALAPPDATA%\\ComputerClubAgent\\agent.log"
+}

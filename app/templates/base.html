@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f172a">
+  <title>{% block title %}Компьютерный клуб{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+{% set current_path = request.url.path.rstrip('/') or '/' %}
+{% set ok_message = request.query_params.get('ok') %}
+{% set err_message = request.query_params.get('err') %}
+{% set admin_logged_in = is_admin(request) %}
+{% set admin_name = current_admin(request) %}
+<header class="nav">
+  <div class="nav-inner">
+    <a href="/" class="brand"><span class="brand-icon" aria-hidden="true">💻</span>Компьютерный клуб</a>
+    <nav class="nav-links" aria-label="Основная навигация">
+      {% if admin_logged_in %}
+      <a href="/" class="{{ 'active' if current_path == '/' else '' }}"{% if current_path == '/' %} aria-current="page"{% endif %}>Дашборд</a>
+      <a href="/clients" class="{{ 'active' if current_path == '/clients' else '' }}"{% if current_path == '/clients' %} aria-current="page"{% endif %}>Клиенты</a>
+      <a href="/pcs" class="{{ 'active' if current_path == '/pcs' else '' }}"{% if current_path == '/pcs' %} aria-current="page"{% endif %}>Компьютеры</a>
+      <a href="/report" class="{{ 'active' if current_path == '/report' else '' }}"{% if current_path == '/report' %} aria-current="page"{% endif %}>Отчёт</a>
+      {% else %}
+      <a href="/" class="{{ 'active' if current_path == '/' else '' }}"{% if current_path == '/' %} aria-current="page"{% endif %}>Статус ПК</a>
+      {% endif %}
+    </nav>
+    <div class="nav-user">
+      {% if admin_logged_in %}
+      <span class="nav-user-name" title="Администратор">Администратор: {{ admin_name }}</span>
+      <form method="post" action="/logout" class="inline">
+        <button type="submit" class="btn sm nav-btn">Выйти</button>
+      </form>
+      {% else %}
+      <a href="/login" class="btn primary sm nav-btn">Вход</a>
+      {% endif %}
+    </div>
+  </div>
+</header>
+<main class="container">
+  {% if ok_message %}
+  <div class="flash ok" role="status"><span class="flash-icon" aria-hidden="true">✓</span><span>{{ ok_message }}</span></div>
+  {% endif %}
+  {% if err_message %}
+  <div class="flash error" role="alert"><span class="flash-icon" aria-hidden="true">!</span><span>{{ err_message }}</span></div>
+  {% endif %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="footer">
+  <div class="footer-inner">Компьютерный клуб</div>
+</footer>
+</body>
+</html>
